@@ -1,0 +1,381 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Blade of Realms — Albion Style Open World RPG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1f16;
+      font-family: 'Inter', 'Noto Sans Myanmar', sans-serif;
+      color: #f8fafc;
+    }
+    .font-fantasy { font-family: 'Cinzel', 'Noto Sans Myanmar', serif; }
+    canvas#gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+    .albion-frame {
+      background: linear-gradient(180deg, rgba(31, 27, 22, 0.92), rgba(17, 15, 13, 0.95));
+      border: 1px solid rgba(214, 175, 102, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.14), 0 12px 30px rgba(0, 0, 0, 0.62);
+    }
+    .glass {
+      background: rgba(24, 22, 18, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(217, 178, 108, 0.28);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    }
+    .glass-gold {
+      background: linear-gradient(155deg, rgba(44, 34, 20, 0.90), rgba(22, 19, 16, 0.92));
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(245, 196, 81, 0.45);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+    .spell-btn {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.12s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .spell-btn:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.55); }
+    .spell-btn:active { transform: scale(0.94); }
+    .cooldown-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 10, 8, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: #fde68a;
+      pointer-events: none;
+    }
+    .modal-scroll::-webkit-scrollbar { width: 6px; }
+    .modal-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 99px; }
+    .modal-scroll::-webkit-scrollbar-thumb { background: rgba(217,178,108,0.5); border-radius: 99px; }
+    #joystickZone {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      width: 118px;
+      height: 118px;
+      border-radius: 9999px;
+      background: rgba(255, 245, 220, 0.10);
+      border: 2px solid rgba(245, 196, 81, 0.30);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+    }
+    #joystickKnob {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, #fde68a, #b45309);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+    }
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      #joystickZone { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top-Left: Hero HUD -->
+  <div class="fixed top-3 left-3 z-20 flex flex-col gap-2 max-w-[310px] sm:max-w-[350px] pointer-events-none">
+    <div class="glass rounded-2xl p-3 pointer-events-auto">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2.5">
+          <div id="hudAvatar" class="albion-frame w-10 h-10 rounded-xl flex items-center justify-center font-fantasy font-black text-lg text-amber-200 border-2 border-amber-400/70">1</div>
+          <div>
+            <div class="font-fantasy font-bold text-sm sm:text-base tracking-wide text-amber-200">Blade of Realms</div>
+            <div class="text-[11px] text-stone-300 flex items-center gap-1.5 flex-wrap">
+              <span id="hudLevelText" class="font-semibold text-sky-300">Lv. 1</span>
+              <span class="text-stone-500">•</span>
+              <span id="hudBiomeBadge" class="px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-200 text-[10px] font-semibold">Forest / သစ်တော</span>
+            </div>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="flex items-center justify-end gap-1 text-amber-300 font-bold text-sm sm:text-base">
+            <span>🪙</span>
+            <span id="hudGold">150</span>
+          </div>
+          <div class="text-[10px] text-stone-400">Gold / ရွှေ</div>
+        </div>
+      </div>
+
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[11px] mb-0.5">
+          <span class="text-rose-300 font-semibold">HP / သွေး</span>
+          <span id="hudHpText" class="font-mono text-white">280 / 280</span>
+        </div>
+        <div class="w-full h-3 bg-stone-950/90 rounded-full overflow-hidden border border-white/10">
+          <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-700 via-red-500 to-rose-400 transition-all duration-150" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between text-[10px] mb-0.5">
+          <span class="text-amber-200 font-semibold">XP / အတွေ့အကြုံ</span>
+          <span id="hudXpText" class="font-mono text-stone-300">0 / 100</span>
+        </div>
+        <div class="w-full h-2 bg-stone-950/90 rounded-full overflow-hidden border border-white/10">
+          <div id="hudXpBar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-200" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-1.5 pointer-events-auto">
+      <button id="btnShop" class="glass-gold rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-amber-200 hover:text-white flex items-center gap-1 cursor-pointer">
+        <span>🛒</span> <span>Shop</span>
+      </button>
+      <button id="btnHorse" class="glass rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-amber-300 hover:text-white flex items-center gap-1 cursor-pointer border-amber-500/40">
+        <span>🐴</span> <span id="horseBtnText">Mount (H)</span>
+      </button>
+      <button id="btnCoop" class="glass rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-emerald-300 hover:text-white flex items-center gap-1 cursor-pointer border-emerald-500/35">
+        <span>🤝</span> <span id="coopBtnText">Party: 2</span>
+      </button>
+      <button id="btnNewMap" class="glass rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-sky-300 hover:text-white flex items-center gap-1 cursor-pointer border-sky-500/35">
+        <span>🗺️</span> <span>New Map</span>
+      </button>
+      <button id="btnAudio" class="glass rounded-xl px-2 py-1.5 text-xs font-semibold text-stone-200 hover:text-white cursor-pointer" title="Toggle Sound">🔊</button>
+    </div>
+  </div>
+
+  <!-- Top-Right: Procedural Mini-Map -->
+  <div class="fixed top-3 right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-none">
+    <div class="glass rounded-2xl p-2 pointer-events-auto">
+      <div class="flex items-center justify-between text-[10px] font-semibold mb-1 px-1">
+        <span class="text-emerald-300">Living</span>
+        <span id="hudSeedText" class="text-amber-200/90 font-mono text-[9px]">Seed #101</span>
+        <span class="text-rose-400">Death</span>
+      </div>
+      <canvas id="minimapCanvas" width="152" height="152" class="rounded-xl border border-amber-400/25 bg-stone-950 block"></canvas>
+      <div class="flex items-center justify-between text-[9px] text-stone-300 mt-1 px-1">
+        <span>Kills: <b id="hudKills" class="text-white">0</b></span>
+        <span>Wildlife: <b id="hudWildlife" class="text-emerald-300">0</b></span>
+        <span>Boss: <b class="text-rose-400">2000</b></span>
+      </div>
+    </div>
+    <div class="hidden md:block glass rounded-xl px-2.5 py-1 text-[10px] text-stone-300">
+      R-Click / WASD: Move • L-Click: Slash • Space: Attack • H: Horse • 1/2/3: Spells • B: Shop • M: New Map
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toastText" class="glass-gold rounded-full px-5 py-2 text-xs sm:text-sm font-bold text-amber-200 tracking-wide whitespace-nowrap"></div>
+  </div>
+
+  <!-- Active Sword Rain Timer Badge -->
+  <div id="rainBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden">
+    <div class="glass rounded-full px-4 py-1.5 border border-cyan-400/60 flex items-center gap-2 shadow-lg">
+      <span class="text-cyan-300 text-sm">⛈️</span>
+      <span class="text-xs font-bold text-cyan-200">ဓားမိုး (Sword Rain): <span id="rainTimerText">10.0s</span></span>
+    </div>
+  </div>
+
+  <!-- Bottom Spell & Action Bar -->
+  <div class="fixed bottom-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-20 flex items-center gap-2 sm:gap-2.5">
+    <button id="btnBasic" class="spell-btn glass w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex flex-col items-center justify-center border border-stone-400/50 cursor-pointer">
+      <span class="text-xl sm:text-2xl leading-none">🗡️</span>
+      <span class="text-[9px] font-bold text-stone-200 mt-0.5">Attack</span>
+      <span class="absolute top-1 left-1.5 text-[9px] font-mono text-stone-400">SPC</span>
+    </button>
+
+    <button id="btnSpell1" class="spell-btn glass w-15 h-15 sm:w-[74px] sm:h-[74px] rounded-2xl flex flex-col items-center justify-center border border-amber-400/65 cursor-pointer px-1">
+      <span class="text-2xl leading-none">🌙</span>
+      <span class="text-[9px] font-bold text-amber-200 mt-0.5">ဓားရမ်း</span>
+      <span class="text-[8px] text-amber-300/90 font-mono">200 DMG</span>
+      <span class="absolute top-1 left-1.5 text-[9px] font-mono text-amber-300/80">1</span>
+      <div id="cd1" class="cooldown-overlay hidden"></div>
+    </button>
+
+    <button id="btnSpell2" class="spell-btn glass w-15 h-15 sm:w-[74px] sm:h-[74px] rounded-2xl flex flex-col items-center justify-center border border-violet-400/65 cursor-pointer px-1">
+      <span class="text-2xl leading-none">🌀</span>
+      <span class="text-[9px] font-bold text-violet-200 mt-0.5">ဓားလှည့်</span>
+      <span class="text-[8px] text-violet-300/90 font-mono">SPIN 2.5s</span>
+      <span class="absolute top-1 left-1.5 text-[9px] font-mono text-violet-300/80">2</span>
+      <div id="cd2" class="cooldown-overlay hidden"></div>
+    </button>
+
+    <button id="btnSpell3" class="spell-btn glass w-15 h-15 sm:w-[74px] sm:h-[74px] rounded-2xl flex flex-col items-center justify-center border border-cyan-400/65 cursor-pointer px-1">
+      <span class="text-2xl leading-none">⛈️</span>
+      <span class="text-[9px] font-bold text-cyan-200 mt-0.5">ဓားမိုး 10s</span>
+      <span class="text-[8px] text-cyan-300/90 font-mono">340 DMG</span>
+      <span class="absolute top-1 left-1.5 text-[9px] font-mono text-cyan-300/80">3</span>
+      <div id="cd3" class="cooldown-overlay hidden"></div>
+    </button>
+  </div>
+
+  <!-- Mobile Virtual Joystick -->
+  <div id="joystickZone">
+    <div id="joystickKnob"></div>
+  </div>
+
+  <!-- Shop Modal -->
+  <div id="shopModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-5">
+    <div class="glass-gold rounded-3xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-amber-200/15">
+        <div>
+          <h2 class="font-fantasy text-xl sm:text-2xl font-bold text-amber-300">Royal Armory & Stables / ဆိုင်နှင့် မြင်းတင်းကုပ်</h2>
+          <p class="text-xs text-stone-300">Upgrade Swords, Albion-style Armor Skins & Mountable Horses</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="px-3 py-1.5 rounded-xl bg-black/45 border border-amber-400/35 text-amber-300 font-bold text-sm">
+            🪙 <span id="shopGoldDisplay">150</span> G
+          </div>
+          <button id="btnCloseShop" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-rose-500/40 text-white font-bold text-lg cursor-pointer transition">✕</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 px-5 pt-3">
+        <button id="tabWeapons" class="px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer">⚔️ Swords / လက်နက်များ</button>
+        <button id="tabSkins" class="px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer">🛡️ Armor / သံချပ်ကာများ</button>
+        <button id="tabHorses" class="px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer">🐴 Horses / မြင်းများ</button>
+      </div>
+
+      <div id="shopItemsContainer" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto modal-scroll flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Respawn Modal -->
+  <div id="deathModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="glass rounded-3xl p-7 max-w-sm w-full text-center border border-rose-500/45">
+      <div class="text-5xl mb-2">💀</div>
+      <h2 class="font-fantasy text-2xl font-bold text-rose-400 mb-1">You Fell in Battle</h2>
+      <p class="text-sm text-stone-300 mb-5">သင်ကျဆုံးသွားပါပြီ — ပြန်လည်ရှင်သန်ပြီး ဆက်လက်တိုက်ခိုက်ပါ!</p>
+      <button id="btnRespawn" class="w-full py-3 rounded-2xl font-bold text-sm bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 text-white cursor-pointer shadow-lg">
+        Respawn / ပြန်ရှင်သန်မည်
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * BLADE OF REALMS — Albion Online-Inspired Isometric Action RPG
+     *************************************************************************/
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const miniCanvas = document.getElementById('minimapCanvas');
+    const mctx = miniCanvas.getContext('2d');
+
+    const WORLD_W = 4800;
+    const WORLD_H = 3600;
+    const TILE_SIZE = 120;
+
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    function resize() {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Seeded Procedural Noise
+    let worldSeed = Math.floor(Math.random() * 90000) + 10000;
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    let rand = mulberry32(worldSeed);
+
+    function hash2(ix, iy, seed) {
+      let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+      n = (n ^ (n >>> 13)) * 1274126177;
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+    }
+    function valueNoise(x, y, scale, seed) {
+      const sx = x / scale, sy = y / scale;
+      const ix = Math.floor(sx), iy = Math.floor(sy);
+      const fx = sx - ix, fy = sy - iy;
+      const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
+      const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    }
+    function isDeathBiome(x, y) {
+      const warp = (valueNoise(x, y, 520, worldSeed + 7) - 0.5) * 650;
+      const diag = (x / WORLD_W) * 0.78 + (y / WORLD_H) * 0.22;
+      return diag + warp / WORLD_W > 0.54;
+    }
+
+    // Web Audio Sound Engine
+    let soundEnabled = true;
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+    function playTone(type, f1, f2, dur, vol = 0.07) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      try {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f1, ac.currentTime);
+        o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), ac.currentTime + dur);
+        g.gain.setValueAtTime(vol, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(ac.currentTime + dur);
+      } catch (e) {}
+    }
+    const SFX = {
+      slash: () => playTone('sawtooth', 500, 140, 0.13, 0.065),
+      wave: () => { playTone('sawtooth', 420, 85, 0.30, 0.09); playTone('triangle', 820, 260, 0.22, 0.05); },
+      spin: () => playTone('triangle', 260, 560, 0.12, 0.05),
+      rain: () => playTone('sine', 1050, 240, 0.18, 0.045),
+      hit: () => playTone('square', 180, 65, 0.09, 0.048),
+      coin: () => { playTone('sine', 920, 1340, 0.10, 0.05); setTimeout(() => playTone('sine', 1340, 1780, 0.13, 0.04), 60); },
+      horse: () => { playTone('triangle', 320, 520, 0.14, 0.06); setTimeout(() => playTone('sawtooth', 420, 210, 0.18, 0.05), 80); },
+      levelUp: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone('triangle', f, f * 1.04, 0.22, 0.075), i * 85))
+    };
+
+    // Catalogs
+    const WEAPONS = [
+      { id: 'broad', name: "Adventurer's Broadsword", mm: 'သံဓား', price: 0, dmgBonus: 0, blade: '#e5e7eb', edge: '#9ca3af', hilt: '#78350f', glow: 'rgba(229,231,235,0.25)', len: 40 },
+      { id: 'claymore', name: 'Knight Claymore', mm: 'သူရဲကောင်းဓား', price: 160, dmgBonus: 22, blade: '#bae6fd', edge: '#38bdf8', hilt: '#451a03', glow: 'rgba(56,189,248,0.45)', len: 48 },
+      { id: 'carving', name: 'Carving Blade', mm: 'အရိပ်ဓား', price: 400, dmgBonus: 48, blade: '#e9d5ff', edge: '#a855f7', hilt: '#3b0764', glow: 'rgba(168,85,247,0.65)', len: 52 },
+      { id: 'galatine', name: 'Sunforged Greatsword', mm: 'နေမင်းနဂါးဓား', price: 780, dmgBonus: 82, blade: '#fed7aa', edge: '#f97316', hilt: '#7c2d12', glow: 'rgba(249,115,22,0.75)', len: 58 },
+      { id: 'kingmaker', name: 'Celestial Kingmaker', mm: 'နတ်ဘုရားဓား', price: 1450, dmgBonus: 135, blade: '#cffafe', edge: '#06b6d4', hilt: '#164e63', glow: 'rgba(34,211,238,0.9)', len: 64 },
+    ];
+    const SKINS = [
+      { id: 'journeyman', name: "Journeyman's Soldier", mm: 'အခြေခံသံချပ်', price: 0, armor: '#8c6d46', trim: '#e6c28b', cloth: '#3b6e5c', helm: '#64748b', plume: '#dc2626', hpBonus: 0 },
+      { id: 'guardian', name: 'Royal Guardian Plate', mm: 'သံချပ်ကာအလန်း', price: 190, armor: '#94a3b8', trim: '#f8fafc', cloth: '#991b1b', helm: '#cbd5e1', plume: '#f59e0b', hpBonus: 100 },
+      { id: 'stalker', name: 'Forest Stalker Leather', mm: 'သစ်တောမုဆိုးချပ်', price: 420, armor: '#365314', trim: '#bef264', cloth: '#14532d', helm: '#3f6212', plume: '#a3e635', hpBonus: 190 },
+      { id: 'valor', name: 'Golden Valor Armor', mm: 'ရွှေနဂါးသံချပ်ကာ', price: 860, armor: '#b45309', trim: '#fef08a', cloth: '#7f1d1d', helm: '#d97706', plume: '#fef08a', hpBonus: 340 },
+      { id: 'harvester', name: 'Crimson Death Plate', mm: 'သွေးနီသေမင်းချပ်', price: 1550, armor: '#4c0519', trim: '#fb7185', cloth: '#18181b', helm: '#881337', plume: '#f43f5e', hpBonus: 560 },
+   
